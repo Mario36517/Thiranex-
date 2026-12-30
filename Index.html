@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TechStore - Catálogo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: #f5f5f7; color: #111; }
+    header { background: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.08); position: sticky; top: 0; z-index: 10; }
+    header h1 { font-size: 18px; color: #4f46e5; cursor: pointer; }
+    .cart-btn { background: #4f46e5; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+    h2 { margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.08); display: flex; flex-direction: column; }
+    .card img { width: 100%; height: 110px; object-fit: cover; background: #eee; cursor: pointer; }
+    .card-body { padding: 10px; display: flex; flex-direction: column; flex: 1; }
+    .card-body small { color: #4f46e5; font-size: 11px; }
+    .card-body h3 { font-size: 14px; margin: 4px 0; cursor: pointer; }
+    .card-body p { font-weight: 700; font-size: 15px; margin-top: auto; }
+    .card button { margin-top: 8px; background: #4f46e5; color: #fff; border: none; padding: 8px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .detail { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+    .detail img { width: 100%; max-height: 240px; object-fit: contain; border-radius: 10px; background: #fff; padding: 10px; }
+    .detail h2 { margin: 12px 0 4px; }
+    .detail .price { font-size: 24px; font-weight: 800; color: #4f46e5; margin: 10px 0; }
+    .detail button { width: 100%; background: #4f46e5; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .back { background: none; border: none; color: #555; font-size: 14px; margin-bottom: 10px; cursor: pointer; }
+    .cart-item { display: flex; gap: 10px; background: #fff; padding: 10px; border-radius: 10px; margin-bottom: 10px; align-items: center; }
+    .cart-item img { width: 60px; height: 60px; object-fit: contain; border-radius: 8px; background: #fff; }
+    .cart-item div { flex: 1; }
+    .cart-item button { background: #fee2e2; color: #b91c1c; border: none; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+    .total-box { background: #fff; padding: 16px; border-radius: 12px; margin-top: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .total-box strong { font-size: 20px; color: #4f46e5; }
+    .total-box button { background: #16a34a; color: #fff; border: none; padding: 12px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .empty { text-align: center; padding: 40px 10px; color: #666; }
+    .loading { text-align: center; padding: 40px; color: #666; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 onclick="irHome()">🛒 TechStore</h1>
+    <button class="cart-btn" onclick="irCarrinho()">Carrinho (<span id="qtd">0</span>)</button>
+  </header>
+  <main id="app"><div class="loading">Carregando produtos...</div></main>
+
+  <script>
+    const FALLBACK = [
+      { id: 1, title: "Fone Bluetooth Pro", price: 299.9, category: "Áudio", image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&auto=format&fit=crop", description: "Cancelamento de ruído ativo, 30h de bateria e carregamento rápido." },
+      { id: 2, title: "Smartwatch Fit", price: 599.0, category: "Wearables", image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop", description: "Monitor cardíaco, GPS integrado e resistência à água." },
+      { id: 3, title: "Teclado Mecânico RGB", price: 450.0, category: "Periféricos", image: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=400&auto=format&fit=crop", description: "Switches azuis, iluminação RGB e estrutura em alumínio." },
+      { id: 4, title: "Mouse Gamer Sem Fio", price: 250.0, category: "Periféricos", image: "https://images.unsplash.com/photo-1527814050087-3793815479db?w=400&auto=format&fit=crop", description: "Sensor óptico de 16.000 DPI e bateria de longa duração." },
+    ];
+    let PRODUTOS = [], carrinho = [], pagina = "home", produtoAtual = null, finalizado = false;
+
+    async function carregarProdutos() {
+      try {
+        const res = await fetch("https://fakestoreapi.com/products?limit=8");
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        PRODUTOS = data.map(p => ({ id: p.id, title: p.title, price: p.price * 5, category: p.category, image: p.image, description: p.description }));
+      } catch { PRODUTOS = FALLBACK; }
+      render();
+    }
+    function atualizarContador() { document.getElementById("qtd").textContent = carrinho.reduce((a, i) => a + i.qtd, 0); }
+    function adicionar(id) {
+      const p = PRODUTOS.find(x => x.id === id);
+      const e = carrinho.find(i => i.id === id);
+      if (e) e.qtd++; else carrinho.push({ ...p, qtd: 1 });
+      atualizarContador(); render();
+    }
+    function remover(id) { carrinho = carrinho.filter(i => i.id !== id); atualizarContador(); render(); }
+    function irHome() { pagina = "home"; finalizado = false; render(); }
+    function irCarrinho() { pagina = "carrinho"; render(); }
+    function abrirDetalhe(id) { produtoAtual = PRODUTOS.find(p => p.id === id); pagina = "detalhe"; render(); }
+    function finalizar() { carrinho = []; atualizarContador(); finalizado = true; render(); }
+
+    function render() {
+      const app = document.getElementById("app");
+      if (!PRODUTOS.length) { app.innerHTML = `<div class="loading">Carregando...</div>`; return; }
+      if (pagina === "home") {
+        app.innerHTML = `<h2>Catálogo</h2><div class="grid">${PRODUTOS.map(p => `<div class="card"><img src="${p.image}" loading="lazy" onclick="abrirDetalhe(${p.id})"/><div class="card-body"><small>${p.category}</small><h3 onclick="abrirDetalhe(${p.id})">${p.title.slice(0,28)}...</h3><p>R$ ${Number(p.price).toFixed(2)}</p><button onclick="adicionar(${p.id})">Adicionar</button></div></div>`).join("")}</div>`;
+      } else if (pagina === "detalhe" && produtoAtual) {
+        app.innerHTML = `<div class="detail"><button class="back" onclick="irHome()">← Voltar</button><img src="${produtoAtual.image}"/><small style="color:#4f46e5">${produtoAtual.category}</small><h2>${produtoAtual.title}</h2><p style="color:#555;font-size:14px">${produtoAtual.description}</p><p class="price">R$ ${Number(produtoAtual.price).toFixed(2)}</p><button onclick="adicionar(${produtoAtual.id})">Adicionar ao Carrinho</button></div>`;
+      } else if (pagina === "carrinho") {
+        if (finalizado) app.innerHTML = `<div class="empty"><h2>✅ Pedido finalizado!</h2><button class="cart-btn" style="margin-top:16px" onclick="irHome()">Voltar</button></div>`;
+        else if (!carrinho.length) app.innerHTML = `<div class="empty"><h2>Carrinho vazio</h2><button class="cart-btn" style="margin-top:16px" onclick="irHome()">Ver produtos</button></div>`;
+        else {
+          const total = carrinho.reduce((a, i) => a + i.price * i.qtd, 0);
+          app.innerHTML = `<h2>Carrinho</h2>${carrinho.map(i => `<div class="cart-item"><img src="${i.image}"/><div><strong style="font-size:13px">${i.title.slice(0,25)}...</strong><p style="font-size:13px;color:#666">${i.qtd} × R$ ${Number(i.price).toFixed(2)}</p></div><button onclick="remover(${i.id})">Remover</button></div>`).join("")}<div class="total-box"><span>Total: <strong>R$ ${total.toFixed(2)}</strong></span><button onclick="finalizar()">Finalizar</button></div>`;
+        }
+      }
+    }
+    carregarProdutos();
+  </script>
+</body>
+</html>
